@@ -5,15 +5,18 @@ spring:
     username: goorm_bord
     password: goorm_bord1234
 
+  profiles:
+    active: mybatis
+
   messages:
-    basename: messages/ValidationMessages,messages/i18n/messages
+    basename: messages/ValidationMessages,messages/i18n/messages,messages/stock/messages,messages/validation/ValidationMessages
     encoding: UTF-8
 
   # JPA 설정
   jpa:
     show-sql: true   # SQL 쿼리 콘솔에 출력
     hibernate:
-      ddl-auto: update  # 또는 update (create는 매번 새로 생성)
+      ddl-auto: none  # 또는 update (create는 매번 새로 생성)
     properties:
       hibernate:
         dialect: org.hibernate.dialect.MariaDBDialect
@@ -22,3 +25,16 @@ spring:
   # Thymeleaf 설정
   thymeleaf:
     cache: false  # 개발시 템플릿 캐시 비활성화 (Hot Reload)
+
+
+  flyway:
+    locations: classpath:db/migration/maria
+    baseline-on-migrate: true
+    validate-on-migrate: true
+    clean-disabled: false
+
+
+logging:
+  level:
+    org.thymeleaf: DEBUG
+    web: DEBUG
