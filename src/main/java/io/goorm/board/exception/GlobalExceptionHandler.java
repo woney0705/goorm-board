@@ -1,5 +1,6 @@
 package io.goorm.board.exception;
 
+import io.goorm.board.exception.product.ProductNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -98,6 +99,26 @@ public class GlobalExceptionHandler {
                 "error.user.notfound",
                 null,
                 "사용자를 찾을 수 없습니다.",
+                LocaleContextHolder.getLocale()
+        );
+
+        model.addAttribute("error", errorMessage);
+
+        return "error/404";
+    }
+
+    /**
+     * ProductNotFoundException 처리
+     * 사용자 조회 실패 시 메인 페이지로 리다이렉트
+     */
+    @ExceptionHandler(ProductNotFoundException.class)
+    public String handleProductNotFoundException(ProductNotFoundException e, Model model) {
+        logger.warn("Product not found: {}", e.getMessage());
+
+        String errorMessage = messageSource.getMessage(
+                "error.product.notfound",
+                null,
+                "상품을 찾을 수 없습니다.",
                 LocaleContextHolder.getLocale()
         );
 

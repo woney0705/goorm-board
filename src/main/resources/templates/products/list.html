@@ -120,7 +120,13 @@
                                 </div>
                             </div>
                             <div class="ml-4">
-                                <div class="text-sm font-medium text-gray-900" th:text="${product.name}">상품명</div>
+                                <div class="text-sm font-medium text-gray-900">
+                                    <a th:href="@{/products/{id}(id=${product.productSeq})}"
+                                       th:text="${product.name}"
+                                       class="text-blue-600 hover:text-blue-800 hover:underline">
+                                        상품명
+                                    </a>
+                                </div>
                                 <div class="text-sm text-gray-500">코드: <span th:text="${product.code}">상품코드</span></div>
                             </div>
                         </div>

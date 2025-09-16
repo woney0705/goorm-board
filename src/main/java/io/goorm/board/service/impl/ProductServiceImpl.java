@@ -4,6 +4,7 @@ import io.goorm.board.dto.product.ProductCreateDto;
 import io.goorm.board.dto.product.ProductDto;
 import io.goorm.board.dto.product.ProductSearchDto;
 import io.goorm.board.dto.product.ProductUpdateDto;
+import io.goorm.board.exception.product.ProductNotFoundException;
 import io.goorm.board.mapper.ProductMapper;
 import io.goorm.board.service.ProductService;
 import lombok.RequiredArgsConstructor;
@@ -34,12 +35,13 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     public void delete(Long productSeq) {
-
+        productMapper.delete(productSeq);
     }
 
     @Override
     public ProductDto findById(Long productSeq) {
-        return null;
+        return productMapper.findDtoById(productSeq)
+                .orElseThrow(() -> new ProductNotFoundException(productSeq));
     }
 
     @Override
