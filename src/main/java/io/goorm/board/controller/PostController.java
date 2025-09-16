@@ -5,9 +5,9 @@ import io.goorm.board.entity.Post;
 import io.goorm.board.entity.User;
 import io.goorm.board.exception.AccessDeniedException;
 import io.goorm.board.service.PostService;
-import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -20,6 +20,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.List;
 
+@Slf4j
 @Controller
 @RequiredArgsConstructor
 public class PostController {
@@ -46,7 +47,7 @@ public class PostController {
     }
 
     @GetMapping("/posts/new")
-    public String createForm(HttpSession session, Model model) {
+    public String createForm(Model model) {
         model.addAttribute("post", new Post());
         return "post/form"; // templates/post/form.html
     }
@@ -58,7 +59,7 @@ public class PostController {
         Post post = postService.findBySeq(seq);
 
         // 본인 글이 아니면 접근 거부
-        if (!post.getAuthor().getId().equals(user.getId())) {
+        if (!post.getAuthor().getUserSeq().equals(user.getUserSeq())) {
             throw new AccessDeniedException("본인이 작성한 글만 수정할 수 있습니다.");
         }
 
@@ -93,14 +94,6 @@ public class PostController {
                          @AuthenticationPrincipal User user,
                          RedirectAttributes redirectAttributes) {
 
-        // 기존 게시글 조회
-        Post existingPost = postService.findBySeq(seq);
-
-        // 본인 글이 아니면 접근 거부
-        if (!existingPost.getAuthor().getId().equals(user.getId())) {
-            throw new AccessDeniedException("본인이 작성한 글만 수정할 수 있습니다.");
-        }
-
 
         if(bindingResult.hasErrors()) {
             post.setSeq(seq);
@@ -116,13 +109,6 @@ public class PostController {
     @PostMapping("/posts/{seq}/delete")
     public String delete(@PathVariable Long seq, @AuthenticationPrincipal User user,
                          RedirectAttributes redirectAttributes) {
-        // 기존 게시글 조회
-        Post existingPost = postService.findBySeq(seq);
-
-        // 본인 글이 아니면 접근 거부
-        if (!existingPost.getAuthor().getId().equals(user.getId())) {
-            throw new AccessDeniedException("본인이 작성한 글만 삭제할 수 있습니다.");
-        }
 
         postService.delete(seq);
         redirectAttributes.addFlashAttribute("flashMessage", "flash.post.deleted");
