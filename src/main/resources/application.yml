@@ -37,3 +37,8 @@ logging:
   charset:
     console: UTF-8
     file: UTF-8
+
+# 애플리케이션 설정
+app:
+  upload:
+    root: /src/main/resources/static/uploads
