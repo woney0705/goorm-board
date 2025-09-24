@@ -24,7 +24,20 @@ spring:
 
   # Thymeleaf 설정
   thymeleaf:
-    cache: false  # 개발시 템플릿 캐시 비활성화 (Hot Reload)
+    cache: false
+
+  # 공통 Flyway 설정
+  flyway:
+    locations: classpath:db/migration/maria
+    baseline-on-migrate: true
+
+
+  # 파일 업로드 설정
+  servlet:
+    multipart:
+      enabled: true
+      max-file-size: 10MB
+      max-request-size: 100MB
 
 # 공통 로깅 설정
 logging:

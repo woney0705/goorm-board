@@ -1,19 +1,19 @@
 package io.goorm.board.exception.product;
 
+/**
+ * 상품을 찾을 수 없을 때 발생하는 예외
+ */
 public class ProductNotFoundException extends RuntimeException {
-    private final Long productSeq;
 
     public ProductNotFoundException(Long productSeq) {
-        super("Post not found with id: " + productSeq);
-        this.productSeq = productSeq;
+        super("Product not found with seq: " + productSeq);
     }
 
-    public ProductNotFoundException(String message) {
-        super(message);
-        this.productSeq = null;
+    public ProductNotFoundException(String code) {
+        super("Product not found with code: " + code);
     }
 
-    public Long getProductSeq() {
-        return productSeq;
+    public ProductNotFoundException(String message, Throwable cause) {
+        super(message, cause);
     }
 }
