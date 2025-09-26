@@ -1,5 +1,7 @@
 package io.goorm.board.config;
 
+import io.goorm.board.security.CustomAuthenticationSuccessHandler;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -14,12 +16,17 @@ import org.springframework.security.web.SecurityFilterChain;
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity(prePostEnabled = true)
+@RequiredArgsConstructor
 public class SecurityConfig {
+
+    private final CustomAuthenticationSuccessHandler authenticationSuccessHandler;
 
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
                 .authorizeHttpRequests(auth -> auth
+                        .requestMatchers("/admin/**").hasRole("ADMIN")
+                        .requestMatchers("/buyer/**").hasRole("BUYER")
                         .requestMatchers("/", "/posts", "/auth/signup", "/auth/login").permitAll()
                         .requestMatchers("/static/**", "/css/**", "/js/**", "/image/**", "/favicon.*").permitAll()
                         .requestMatchers("/posts/[0-9]+").permitAll()
@@ -31,13 +38,8 @@ public class SecurityConfig {
                         .loginPage("/auth/login")
                         .usernameParameter("email")
                         .passwordParameter("password")
-                        .defaultSuccessUrl("/posts", true)
                         .failureUrl("/auth/login?error=ture")
-                        .successHandler((request, response, authentication) -> {
-                            log.info("로그인 성공: user={}, authoritites={}",
-                                    authentication.getName(), authentication.getAuthorities());
-                            response.sendRedirect("/posts");
-                        })
+                        .successHandler(authenticationSuccessHandler)
                         .permitAll()
                 )
                 .logout(logout -> logout
