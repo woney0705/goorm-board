@@ -1,5 +1,6 @@
 package io.goorm.board.dto.supplier;
 
+import io.goorm.board.enums.SupplierStatus;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -39,6 +40,9 @@ public class SupplierCreateDto {
 
     @Size(max = 1000, message = "{supplier.validation.description.size}")
     private String description;
+
+    // 수정시에만 사용되는 필드 (등록시에는 null)
+    private SupplierStatus status;
 
     // 사용자 정보 (Controller에서 설정)
     private Long createdSeq;

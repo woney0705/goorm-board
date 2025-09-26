@@ -51,16 +51,16 @@ public class SupplierController {
 
         Page<SupplierDto> suppliers = supplierService.findAll(searchDto);
 
-        model.addAttribute("suppliers", suppliers);
-        model.addAttribute("search", searchDto);
-        model.addAttribute("totalElements", suppliers.getTotalElements());
-        model.addAttribute("totalPages", suppliers.getTotalPages());
+        model.addAttribute("suppliers", suppliers.getContent());
         model.addAttribute("currentPage", suppliers.getNumber() + 1);
+        model.addAttribute("totalPages", suppliers.getTotalPages());
+        model.addAttribute("totalElements", suppliers.getTotalElements());
+        model.addAttribute("size", suppliers.getSize());
+        model.addAttribute("search", searchDto);
+        model.addAttribute("statuses", SupplierStatus.values());
+        model.addAttribute("pageTitle", "공급업체 관리");
 
-        // 검색 필터용 데이터
-        model.addAttribute("supplierStatuses", SupplierStatus.values());
-
-        return "supplier/list";
+        return "suppliers/list";
     }
 
     /**
@@ -69,7 +69,7 @@ public class SupplierController {
     @GetMapping("/new")
     public String createForm(Model model) {
         model.addAttribute("supplier", new SupplierCreateDto());
-        return "supplier/form";
+        return "suppliers/form";
     }
 
     /**
@@ -87,7 +87,7 @@ public class SupplierController {
         log.debug("공급업체 등록 요청: {}", createDto);
 
         if (bindingResult.hasErrors()) {
-            return "supplier/form";
+            return "suppliers/form";
         }
 
         // 사용자 정보 설정
