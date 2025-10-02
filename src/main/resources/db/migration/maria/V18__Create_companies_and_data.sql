@@ -20,7 +20,7 @@ UPDATE users SET company_seq = NULL WHERE company_seq IS NOT NULL;
 
 -- 외래키 제약 조건 추가 (이미 존재하는 경우 스킵)
 SET @constraint_exists = (SELECT COUNT(*) FROM information_schema.TABLE_CONSTRAINTS
-    WHERE CONSTRAINT_SCHEMA = 'goorm_db'
+    WHERE CONSTRAINT_SCHEMA = 'goorm_bord'
     AND TABLE_NAME = 'users'
     AND CONSTRAINT_NAME = 'fk_users_company');
 

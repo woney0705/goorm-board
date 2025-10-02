@@ -130,4 +130,9 @@ public class UserService implements UserDetailsService {
         return user;
     }
 
+    public User findUserWithCompany(Long userId) {
+        return userRepository.findByIdWithCompany(userId)
+                .orElseThrow(() -> new UserNotFoundException(userId));
+    }
+
 }

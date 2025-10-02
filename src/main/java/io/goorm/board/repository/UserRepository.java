@@ -2,6 +2,8 @@ package io.goorm.board.repository;
 
 
 import io.goorm.board.entity.User;
+import org.apache.ibatis.annotations.Param;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
@@ -14,5 +16,9 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     boolean existsByEmail(String email);
 
+    @Query("SELECT u FROM User u LEFT JOIN FETCH u.company WHERE u.userSeq = :userId")
+    Optional<User> findByIdWithCompany(@Param("userId") Long userId);
 
+    @Query("SELECT u FROM User u LEFT JOIN FETCH u.company WHERE u.email = :email")
+    Optional<User> findByEmailWithCompany(@Param("email") String email);
 }
