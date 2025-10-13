@@ -1,9 +1,7 @@
 package io.goorm.board.controller;
 
-
 import io.goorm.board.entity.Post;
 import io.goorm.board.entity.User;
-import io.goorm.board.exception.AccessDeniedException;
 import io.goorm.board.service.PostService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -13,17 +11,15 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.ModelAttribute;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.LocaleResolver;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 
 @Slf4j
-@Controller
+//@Controller  // 임시 비활성화 - PostService 없음
 @RequiredArgsConstructor
 public class PostController {
 
@@ -31,11 +27,13 @@ public class PostController {
     private final MessageSource messageSource;
     private final LocaleResolver localeResolver;
 
+    // 메인 페이지
     @GetMapping("/")
     public String home() {
-        return "index"; // templates/index.html을 찾아서 렌더링
+        return "index";
     }
 
+    // 게시글 목록 (기본)
     @GetMapping("/posts")
     public String list(Model model) {
         log.debug("게시글 목록 요청 - /posts");
@@ -46,6 +44,7 @@ public class PostController {
         return "post/list";
     }
 
+    // 게시글 상세 조회
     @GetMapping("/posts/{seq}")
     public String show(@PathVariable Long seq, Model model) {
         Post post = postService.findBySeq(seq);
@@ -53,73 +52,78 @@ public class PostController {
         return "post/show";
     }
 
+    // 게시글 작성 폼
     @GetMapping("/posts/new")
     public String createForm(Model model) {
         model.addAttribute("post", new Post());
-        return "post/form"; // templates/post/form.html
+        return "post/form";
     }
 
-    @GetMapping("/posts/{seq}/edit")
-    public String editForm(@PathVariable Long seq,
-                           @AuthenticationPrincipal User user, Model model) {
-
-        Post post = postService.findBySeq(seq);
-
-        // 본인 글이 아니면 접근 거부
-        if (!post.getAuthor().getUserSeq().equals(user.getUserSeq())) {
-            throw new AccessDeniedException("본인이 작성한 글만 수정할 수 있습니다.");
-        }
-
-        model.addAttribute("post", post);
-        return "post/form"; // templates/post/form.html
-    }
-
+    // 게시글 저장 → 목록으로
     @PostMapping("/posts")
-    public String create(@Valid @ModelAttribute Post post, BindingResult bindingResult,
-                         @AuthenticationPrincipal User user, RedirectAttributes redirectAttributes) {
+    public String create(@Valid @ModelAttribute Post post,
+                        BindingResult bindingResult,
+                        @AuthenticationPrincipal User user,
+                        RedirectAttributes redirectAttributes,
+                        HttpServletRequest request) {
 
-        if (user == null) {
-            return "redirect:/auth/login";
-        }
-
-        if(bindingResult.hasErrors()) {
+        // 검증 오류가 있으면 폼으로 다시 이동
+        if (bindingResult.hasErrors()) {
             return "post/form";
         }
 
+        // 작성자 설정
         post.setAuthor(user);
 
+        // 검증 통과 시에만 저장
         postService.save(post);
-        redirectAttributes.addFlashAttribute("flashMessage", "flash.post.created");
 
-        return "redirect:/posts/" + post.getSeq();
+        String message = messageSource.getMessage("flash.post.created", null, localeResolver.resolveLocale(request));
+        redirectAttributes.addFlashAttribute("successMessage", message);
+        return "redirect:/posts";
     }
 
+    // 게시글 수정 폼 (권한 체크는 서비스에서)
+    @GetMapping("/posts/{seq}/edit")
+    public String editForm(@PathVariable Long seq, Model model) {
+        Post post = postService.findForEdit(seq); // 서비스에서 권한 체크
+        model.addAttribute("post", post);
+        return "post/form";
+    }
+
+    // 게시글 수정 → 상세보기로
     @PostMapping("/posts/{seq}")
     public String update(@PathVariable Long seq,
-                         @Valid @ModelAttribute  Post post,
-                         BindingResult bindingResult,
-                         @AuthenticationPrincipal User user,
-                         RedirectAttributes redirectAttributes) {
+                        @Valid @ModelAttribute Post post,
+                        BindingResult bindingResult,
+                        RedirectAttributes redirectAttributes,
+                        HttpServletRequest request) {
 
-
-        if(bindingResult.hasErrors()) {
-            post.setSeq(seq);
+        // 검증 오류가 있으면 폼으로 다시 이동
+        if (bindingResult.hasErrors()) {
+            post.setSeq(seq); // seq 값 설정 (수정 폼에서 필요)
             return "post/form";
         }
 
+        // 서비스에서 @PreAuthorize로 권한 체크
         postService.update(seq, post);
-        redirectAttributes.addFlashAttribute("flashMessage", "flash.post.updated");
 
+        String message = messageSource.getMessage("flash.post.updated", null, localeResolver.resolveLocale(request));
+        redirectAttributes.addFlashAttribute("successMessage", message);
         return "redirect:/posts/" + seq;
     }
 
+    // 게시글 삭제 → 목록으로
     @PostMapping("/posts/{seq}/delete")
-    public String delete(@PathVariable Long seq, @AuthenticationPrincipal User user,
-                         RedirectAttributes redirectAttributes) {
+    public String delete(@PathVariable Long seq, RedirectAttributes redirectAttributes, HttpServletRequest request) {
 
+        // 서비스에서 @PreAuthorize로 권한 체크
         postService.delete(seq);
-        redirectAttributes.addFlashAttribute("flashMessage", "flash.post.deleted");
+
+        String message = messageSource.getMessage("flash.post.deleted", null, localeResolver.resolveLocale(request));
+        redirectAttributes.addFlashAttribute("successMessage", message);
         return "redirect:/posts";
     }
+
 
 }

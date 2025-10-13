@@ -1,9 +1,11 @@
 package io.goorm.board.exception;
 
+import io.goorm.board.enums.SupplierStatus;
 import io.goorm.board.exception.excel.ExcelExportException;
-import io.goorm.board.exception.product.ProductCodeDuplicateException;
-import io.goorm.board.exception.product.ProductNotFoundException;
-import io.goorm.board.exception.product.ProductValidationException;
+import io.goorm.board.exception.supplier.SupplierDuplicateException;
+import io.goorm.board.exception.supplier.SupplierNotFoundException;
+import io.goorm.board.exception.supplier.SupplierStateException;
+import io.goorm.board.exception.supplier.SupplierValidationException;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -151,6 +153,10 @@ public class GlobalExceptionHandler {
     }
 
     /**
+     * 기타 모든 예외 처리
+     * 예상하지 못한 예외가 발생할 때 500 페이지로 이동
+     */
+    /**
      * Excel 관련 예외 처리
      * Excel 내보내기 중 발생한 예외를 처리
      */
@@ -164,237 +170,207 @@ public class GlobalExceptionHandler {
     }
 
     /**
-     * ProductNotFoundException 처리
-     * 사용자 조회 실패 시 메인 페이지로 리다이렉트
+     * SupplierNotFoundException 처리
+     * 공급업체를 찾을 수 없을 때 404 페이지로 이동
      */
-    @ExceptionHandler(ProductNotFoundException.class)
-    public String handleProductNotFoundException(ProductNotFoundException e, Model model) {
-        log.warn("Product not found: {}", e.getMessage());
+    @ExceptionHandler(SupplierNotFoundException.class)
+    public String handleSupplierNotFoundException(SupplierNotFoundException e, Model model) {
+        log.warn("Supplier not found: {}", e.getMessage());
 
+        // 국제화 메시지 조회
         String errorMessage = messageSource.getMessage(
-                "error.product.notfound",
-                null,
-                LocaleContextHolder.getLocale()
+            "error.supplier.notfound",
+            new Object[]{e.getSupplierSeq()},
+            LocaleContextHolder.getLocale()
         );
 
         model.addAttribute("error", errorMessage);
+        model.addAttribute("supplierSeq", e.getSupplierSeq());
 
         return "error/404";
     }
 
     /**
-     * ProductCodeDuplicateException 처리
-     * 상품 코드 중복
+     * SupplierValidationException 처리
+     * 공급업체 유효성 검증 실패시 폼으로 돌아감
      */
-    @ExceptionHandler(ProductCodeDuplicateException.class)
-    public String handleProductCodeDuplicateException(ProductCodeDuplicateException e, Model model) {
-        log.warn("Product code duplicate: {}", e.getMessage());
+    @ExceptionHandler(SupplierValidationException.class)
+    public String handleSupplierValidationException(SupplierValidationException e, Model model, HttpServletRequest request) {
+        log.warn("Supplier validation error: {}", e.getMessage());
+
+        String errorMessage;
+        if (e.getField() != null && e.getValue() != null) {
+            // 필드 검증 오류인 경우
+            errorMessage = messageSource.getMessage(
+                "error.supplier.validation",
+                new Object[]{e.getField(), e.getValue()},
+                "Supplier validation failed",
+                LocaleContextHolder.getLocale()
+            );
+        } else {
+            // 일반적인 서비스 오류인 경우 - 컨텍스트에 따라 메시지 결정
+            String messageKey = determineSupplierValidationMessageKey(request);
+            errorMessage = messageSource.getMessage(
+                messageKey,
+                null,
+                "Supplier operation failed",
+                LocaleContextHolder.getLocale()
+            );
+        }
+
+        model.addAttribute("errorMessage", errorMessage);
+
+        // 요청 URI에 따라 적절한 페이지로 이동
+        String requestURI = request.getRequestURI();
+        if (requestURI.contains("/suppliers")) {
+            return "suppliers/form";
+        }
+
+        return "redirect:/suppliers";
+    }
+
+    private String determineSupplierValidationMessageKey(HttpServletRequest request) {
+        String requestURI = request.getRequestURI();
+        String method = request.getMethod();
+
+        if ("POST".equals(method) && requestURI.matches(".*/suppliers$")) {
+            return "supplier.service.create.failed";
+        } else if ("POST".equals(method) && requestURI.matches(".*/suppliers/\\d+$")) {
+            return "supplier.service.update.failed";
+        }
+
+        return "supplier.service.create.failed"; // 기본값
+    }
+
+    /**
+     * SupplierDuplicateException 처리
+     * 공급업체 중복 오류시 폼으로 돌아감
+     */
+    @ExceptionHandler(SupplierDuplicateException.class)
+    public String handleSupplierDuplicateException(SupplierDuplicateException e, Model model, HttpServletRequest request) {
+        log.warn("Supplier duplicate error: {}", e.getMessage());
+
+        // 국제화 메시지 조회
+        String errorMessage = messageSource.getMessage(
+            "error.supplier.duplicate",
+            new Object[]{e.getFieldName(), e.getFieldValue()},
+            e.getMessage(),
+            LocaleContextHolder.getLocale()
+        );
+
+        model.addAttribute("errorMessage", errorMessage);
+
+        // 요청 URI에 따라 적절한 페이지로 이동
+        String requestURI = request.getRequestURI();
+        if (requestURI.contains("/suppliers")) {
+            return "suppliers/form";
+        }
+
+        return "redirect:/suppliers";
+    }
+
+    /**
+     * SupplierStateException 처리
+     * 공급업체 상태 변경 실패시 목록으로 돌아감
+     */
+    @ExceptionHandler(SupplierStateException.class)
+    public String handleSupplierStateException(SupplierStateException e, Model model, HttpServletRequest request) {
+        log.warn("Supplier state error: {}", e.getMessage());
+
+        // 컨텍스트에 따라 적절한 메시지 키 결정
+        String messageKey = determineSupplierStateMessageKey(request, e.getTargetStatus());
+        String errorMessage = messageSource.getMessage(
+            messageKey,
+            null,
+            "Supplier state change failed",
+            LocaleContextHolder.getLocale()
+        );
+
+        model.addAttribute("errorMessage", errorMessage);
+
+        return "redirect:/suppliers";
+    }
+
+    private String determineSupplierStateMessageKey(HttpServletRequest request, SupplierStatus targetStatus) {
+        if (targetStatus == SupplierStatus.ACTIVE) {
+            return "supplier.service.activate.failed";
+        } else if (targetStatus == SupplierStatus.INACTIVE) {
+            return "supplier.service.deactivate.failed";
+        }
+
+        return "supplier.service.activate.failed"; // 기본값
+    }
+
+    /**
+     * OrderNotFoundException 처리
+     */
+    @ExceptionHandler(OrderNotFoundException.class)
+    public String handleOrderNotFoundException(OrderNotFoundException e, Model model) {
+        log.warn("Order not found: {}", e.getMessage());
 
         String errorMessage = messageSource.getMessage(
-                "product.message.code.duplicate",
-                null,
-                LocaleContextHolder.getLocale()
+            "error.order.notfound",
+            null,
+            LocaleContextHolder.getLocale()
         );
 
         model.addAttribute("error", errorMessage);
-
         return "error/404";
     }
 
     /**
-     * ProductValidationException 처리
-     * 상품 가격 검증
+     * InsufficientStockException 처리
      */
-    @ExceptionHandler(ProductValidationException.class)
-    public String handleProductValidationException(ProductValidationException e, Model model) {
-        log.warn("Product Validation: {}", e.getMessage());
+    @ExceptionHandler(InsufficientStockException.class)
+    public String handleInsufficientStockException(InsufficientStockException e, Model model) {
+        log.warn("Insufficient stock: {}", e.getMessage());
 
         String errorMessage = messageSource.getMessage(
-                "error.product.notfound",
-                null,
-                LocaleContextHolder.getLocale()
+            "error.order.insufficient.stock",
+            null,
+            LocaleContextHolder.getLocale()
         );
 
-        model.addAttribute("error", errorMessage);
-
-        return "error/404";
+        model.addAttribute("errorMessage", errorMessage);
+        return "buyer/order-form";
     }
 
     /**
-     * AccessDeniedException 처리
-     * 권한이 없을 때 403 페이지로 이동
+     * OrderProcessingException 처리
      */
-    @ExceptionHandler(AccessDeniedException.class)
-    public String handleAccessDeniedException(AccessDeniedException e, Model model) {
-        log.warn("Access denied: {}", e.getMessage());
+    @ExceptionHandler(OrderProcessingException.class)
+    public String handleOrderProcessingException(OrderProcessingException e, Model model) {
+        log.error("Order processing error: {}", e.getMessage());
 
         String errorMessage = messageSource.getMessage(
-                "error.access.denied",
-                null,
-                "권한이 없습니다.",
-                LocaleContextHolder.getLocale()
+            "error.order.processing",
+            null,
+            LocaleContextHolder.getLocale()
         );
 
-        return "error/403";
+        model.addAttribute("errorMessage", errorMessage);
+        return "buyer/order-form";
     }
-//
-//    /**
-//     * SupplierNotFoundException 처리
-//     * 공급업체를 찾을 수 없을 때 404 페이지로 이동
-//     */
-//    @ExceptionHandler(SupplierNotFoundException.class)
-//    public String handleSupplierNotFoundException(SupplierNotFoundException e, Model model) {
-//        log.warn("Supplier not found: {}", e.getMessage());
-//
-//        // 국제화 메시지 조회
-//        String errorMessage = messageSource.getMessage(
-//                "error.supplier.notfound",
-//                new Object[]{e.getSupplierSeq()},
-//                LocaleContextHolder.getLocale()
-//        );
-//
-//        model.addAttribute("error", errorMessage);
-//        model.addAttribute("supplierSeq", e.getSupplierSeq());
-//
-//        return "error/404";
-//    }
-//
-//    /**
-//     * SupplierValidationException 처리
-//     * 공급업체 유효성 검증 실패시 폼으로 돌아감
-//     */
-//    @ExceptionHandler(SupplierValidationException.class)
-//    public String handleSupplierValidationException(SupplierValidationException e, Model model, HttpServletRequest request) {
-//        log.warn("Supplier validation error: {}", e.getMessage());
-//
-//        String errorMessage;
-//        if (e.getField() != null && e.getValue() != null) {
-//            // 필드 검증 오류인 경우
-//            errorMessage = messageSource.getMessage(
-//                    "error.supplier.validation",
-//                    new Object[]{e.getField(), e.getValue()},
-//                    "Supplier validation failed",
-//                    LocaleContextHolder.getLocale()
-//            );
-//        } else {
-//            // 일반적인 서비스 오류인 경우 - 컨텍스트에 따라 메시지 결정
-//            String messageKey = determineSupplierValidationMessageKey(request);
-//            errorMessage = messageSource.getMessage(
-//                    messageKey,
-//                    null,
-//                    "Supplier operation failed",
-//                    LocaleContextHolder.getLocale()
-//            );
-//        }
-//
-//        model.addAttribute("errorMessage", errorMessage);
-//
-//        // 요청 URI에 따라 적절한 페이지로 이동
-//        String requestURI = request.getRequestURI();
-//        if (requestURI.contains("/suppliers")) {
-//            return "suppliers/form";
-//        }
-//
-//        return "redirect:/suppliers";
-//    }
-//
-//    private String determineSupplierValidationMessageKey(HttpServletRequest request) {
-//        String requestURI = request.getRequestURI();
-//        String method = request.getMethod();
-//
-//        if ("POST".equals(method) && requestURI.matches(".*/suppliers$")) {
-//            return "supplier.service.create.failed";
-//        } else if ("POST".equals(method) && requestURI.matches(".*/suppliers/\\d+$")) {
-//            return "supplier.service.update.failed";
-//        }
-//
-//        return "supplier.service.create.failed"; // 기본값
-//    }
-//
-//    /**
-//     * SupplierDuplicateException 처리
-//     * 공급업체 중복 오류시 폼으로 돌아감
-//     */
-//    @ExceptionHandler(SupplierDuplicateException.class)
-//    public String handleSupplierDuplicateException(SupplierDuplicateException e, Model model, HttpServletRequest request) {
-//        log.warn("Supplier duplicate error: {}", e.getMessage());
-//
-//        // 국제화 메시지 조회
-//        String errorMessage = messageSource.getMessage(
-//                "error.supplier.duplicate",
-//                new Object[]{e.getFieldName(), e.getFieldValue()},
-//                e.getMessage(),
-//                LocaleContextHolder.getLocale()
-//        );
-//
-//        model.addAttribute("errorMessage", errorMessage);
-//
-//        // 요청 URI에 따라 적절한 페이지로 이동
-//        String requestURI = request.getRequestURI();
-//        if (requestURI.contains("/suppliers")) {
-//            return "suppliers/form";
-//        }
-//
-//        return "redirect:/suppliers";
-//    }
-//
-//    /**
-//     * SupplierStateException 처리
-//     * 공급업체 상태 변경 실패시 목록으로 돌아감
-//     */
-//    @ExceptionHandler(SupplierStateException.class)
-//    public String handleSupplierStateException(SupplierStateException e, Model model, HttpServletRequest request) {
-//        log.warn("Supplier state error: {}", e.getMessage());
-//
-//        // 컨텍스트에 따라 적절한 메시지 키 결정
-//        String messageKey = determineSupplierStateMessageKey(request, e.getTargetStatus());
-//        String errorMessage = messageSource.getMessage(
-//                messageKey,
-//                null,
-//                "Supplier state change failed",
-//                LocaleContextHolder.getLocale()
-//        );
-//
-//        model.addAttribute("errorMessage", errorMessage);
-//
-//        return "redirect:/suppliers";
-//    }
-//
-//    private String determineSupplierStateMessageKey(HttpServletRequest request, SupplierStatus targetStatus) {
-//        if (targetStatus == SupplierStatus.ACTIVE) {
-//            return "supplier.service.activate.failed";
-//        } else if (targetStatus == SupplierStatus.INACTIVE) {
-//            return "supplier.service.deactivate.failed";
-//        }
-//
-//        return "supplier.service.activate.failed"; // 기본값
-//    }
-//
-//
 
-    /**
-     * 기타 모든 예외 처리
-     * 예상하지 못한 예외가 발생할 때 500 페이지로 이동
-     */
     @ExceptionHandler(Exception.class)
     public String handleGeneralException(Exception e, Model model) {
-        log.error("Unexpected error occurred");
-        
+        log.error("Unexpected error occurred", e);
+
         // 국제화 메시지 조회
         String errorMessage = messageSource.getMessage(
             "error.server.internal",
             null,
             LocaleContextHolder.getLocale()
         );
-        
+
         model.addAttribute("error", errorMessage);
-        
+
         // 개발 환경에서는 상세 에러 정보 표시
         if (log.isDebugEnabled()) {
             model.addAttribute("exception", e.getClass().getSimpleName());
             model.addAttribute("message", e.getMessage());
         }
-        
+
         return "error/500";
     }
 }

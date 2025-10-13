@@ -2,6 +2,7 @@ spring:
   profiles:
     active: mybatis  # 기본 프로파일은 JPA 사용
 
+  # 공통 데이터소스 설정
   datasource:
     url: jdbc:mariadb://localhost:3307/goorm_bord
     driver-class-name: org.mariadb.jdbc.Driver
@@ -12,17 +13,7 @@ spring:
 #    basename: messages/ValidationMessages,messages/i18n/messages
 #    encoding: UTF-8
 
-  # JPA 설정
-  jpa:
-    show-sql: true   # SQL 쿼리 콘솔에 출력
-    hibernate:
-      ddl-auto: none  # 또는 update (create는 매번 새로 생성)
-    properties:
-      hibernate:
-        dialect: org.hibernate.dialect.MariaDBDialect
-        format_sql: true  # SQL 쿼리 포맷팅
-
-  # Thymeleaf 설정
+  # 공통 Thymeleaf 설정
   thymeleaf:
     cache: false
 
@@ -30,6 +21,9 @@ spring:
   flyway:
     locations: classpath:db/migration/maria
     baseline-on-migrate: true
+    validate-on-migrate: false
+    clean-on-validation-error: true
+    repair-on-migrate: true
 
 
   # 파일 업로드 설정
